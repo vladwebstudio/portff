@@ -34,7 +34,10 @@ function updateSeoTags(caseData, id) {
   const t = T;
   const caseTitle = getTranslated(caseData, 'title', 'title');
   const caseDesc = getTranslated(caseData, 'desc', 'desc');
-  const pageUrl = `https://vladwebstudio.github.io/portfolio/case-detail.html?id=${id}`;
+  // Canonical/OG URL points at the static per-case page (case-1.html etc.), not the
+  // query-string route — that's the URL search engines and shared links should treat
+  // as the "real" address for this case (see build-case-pages.js).
+  const pageUrl = `https://vladwebstudio.github.io/portfolio/case-${id}.html`;
   const fullTitle = `${caseTitle} — кейс | ${t.page_title.split('—')[1] ? t.page_title.split('—')[1].trim() : 'Влад'}`;
   document.title = fullTitle;
   const setMeta = (selector, attr, value) => {
@@ -475,9 +478,13 @@ const casesData = {
   }
 };
 
-// Get case ID from URL
+// Get case ID from URL — supports both the legacy query route (case-detail.html?id=2,
+// still works for any old shared links) and the static per-case route (case-2.html,
+// see build-case-pages.js) used for SEO/link-preview purposes going forward.
 const urlParams = new URLSearchParams(window.location.search);
-const caseId = parseInt(urlParams.get('id')) || 1;
+const legacyIdParam = urlParams.get('id');
+const pathIdMatch = window.location.pathname.match(/case-(\d+)\.html/);
+const caseId = parseInt(legacyIdParam) || (pathIdMatch ? parseInt(pathIdMatch[1]) : 1);
 
 // Site is Ukrainian-only, data already flattened to a single language — these just
 // read the field directly (fallbackKey kept for call-site compatibility).
@@ -652,24 +659,27 @@ function loadCase(id) {
   const prevBtn = document.getElementById('prevCase');
   const nextBtn = document.getElementById('nextCase');
   if (id > 1) {
-    prevBtn.href = `case-detail.html?id=${id - 1}`;
+    prevBtn.href = `case-${id - 1}.html`;
     prevBtn.classList.remove('disabled');
   } else {
     prevBtn.href = '#';
     prevBtn.classList.add('disabled');
   }
   if (id < Object.keys(casesData).length) {
-    nextBtn.href = `case-detail.html?id=${id + 1}`;
+    nextBtn.href = `case-${id + 1}.html`;
     nextBtn.classList.remove('disabled');
   } else {
     nextBtn.href = '#';
     nextBtn.classList.add('disabled');
   }
 
-  // Update URL without reload
-  const newUrl = new URL(window.location);
-  newUrl.searchParams.set('id', id);
-  window.history.replaceState({}, '', newUrl);
+  // Update URL without reload — only for the legacy ?id= query route. The static
+  // case-N.html route is already the canonical clean URL, so leave it untouched.
+  if (legacyIdParam) {
+    const newUrl = new URL(window.location);
+    newUrl.searchParams.set('id', id);
+    window.history.replaceState({}, '', newUrl);
+  }
 }
 
 // Initialize gallery slider
